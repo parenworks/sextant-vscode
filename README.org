@@ -1,0 +1,95 @@
+#+TITLE: Sextant LSP for VS Code
+#+AUTHOR: Glenn Thompson
+#+OPTIONS: toc:2
+
+A VS Code extension that connects the [[https://github.com/parenworks/sextant][Sextant]] Common Lisp language
+server to your editor using the Language Server Protocol (LSP).
+
+Sextant is a Language Server Protocol implementation for Common Lisp,
+written in Common Lisp. It runs as an SBCL process speaking LSP over
+stdio and queries its own running Lisp image for symbol information,
+giving you a full-featured editing experience for Common Lisp.
+
+* Features
+
+Everything the Sextant server provides, surfaced in the editor:
+
+- *Hover documentation* for Common Lisp symbols
+- *Completions* across all packages, plus snippet templates
+- *Go to definition* and *find references*
+- *Diagnostics*: compiler warnings and errors shown inline and in the
+  Problems tab (unused variables, undefined functions, type errors,
+  wrong argument counts, unbalanced parentheses)
+- *Document and workspace symbols*
+- *Signature help* while typing function calls
+- *Folding ranges*, *selection range*, *document highlight*
+- *Rename* and *formatting*
+- *Semantic tokens* for rich syntax highlighting
+- *Inlay hints* for parameter names at call sites
+- *Code lens* reference counts
+- *Type hierarchy* and *call hierarchy*
+- *Live-image evaluation*: evaluate defuns, compile and load files,
+  and load ASDF systems into the running server image
+
+* Requirements
+
+- A built Sextant binary. Build it from the
+  [[https://github.com/parenworks/sextant][sextant]] repository:
+
+#+begin_src bash
+cd sextant
+make
+#+end_src
+
+By default the extension launches the binary at
+=/home/glenn/SourceCode/sextant/sextant=; change =sextant.serverPath=
+if yours lives elsewhere.
+
+* Installation
+
+Build the extension from source and install the VSIX:
+
+#+begin_src bash
+cd sextant-vscode
+npm install
+npm run build
+npx @vscode/vsce package
+#+end_src
+
+Then in the editor: =Ctrl+Shift+P= and run
+=Extensions: Install from VSIX=, choosing the generated
+=sextant-lsp-*.vsix=.
+
+* Configuration
+
+Open Settings and search for =Sextant=:
+
+- =sextant.serverPath= :: Path to the sextant executable.
+- =sextant.serverArgs= :: Extra arguments passed to the executable.
+- =sextant.logFile= :: Optional Sextant log file location (sets
+  =SEXTANT_LOG=). Leave empty for Sextant defaults.
+- =sextant.trace.server= :: LSP trace level: =off=, =messages=, or
+  =verbose=. Verbose output appears in the "Sextant LSP Trace" panel.
+
+* Commands
+
+| Command                            | Keybinding      |
+|------------------------------------+-----------------|
+| Sextant: Show Output               |                 |
+| Sextant: Restart Server            |                 |
+| Sextant: Evaluate Defun at Point   | =ctrl+c ctrl+c= |
+| Sextant: Compile and Load File     | =ctrl+c ctrl+k= |
+| Sextant: Load ASDF System          |                 |
+| Sextant: Run System Diagnostics    |                 |
+
+Use =Sextant: Restart Server= after rebuilding the sextant binary to
+pick up the new server without reloading the window.
+
+* Troubleshooting
+
+- If the server does not start, verify =sextant.serverPath= points to
+  the sextant binary and that it is executable from your workspace
+  environment (including WSL).
+- Check the =Sextant= output panel for startup logs.
+- Set =sextant.logFile= or the =SEXTANT_LOG= environment variable to
+  capture detailed server-side logs.

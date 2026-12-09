@@ -1,0 +1,129 @@
+{
+  "name": "sextant-lsp",
+  "displayName": "Sextant LSP",
+  "description": "Connects the Sextant Common Lisp language server to VS Code-compatible editors via LSP.",
+  "version": "0.0.8",
+  "publisher": "glenn-thompson",
+  "author": {
+    "name": "Glenn Thompson"
+  },
+  "homepage": "https://github.com/parenworks/sextant-vscode",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/parenworks/sextant-vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "lisp",
+        "aliases": [
+          "Lisp",
+          "Common Lisp"
+        ],
+        "extensions": [
+          ".lisp",
+          ".cl",
+          ".lsp",
+          ".asd"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "sextant.showOutput",
+        "title": "Sextant: Show Output"
+      },
+      {
+        "command": "sextant.restartServer",
+        "title": "Sextant: Restart Server"
+      },
+      {
+        "command": "sextant.evalDefun",
+        "title": "Sextant: Evaluate Defun at Point"
+      },
+      {
+        "command": "sextant.compileAndLoadFile",
+        "title": "Sextant: Compile and Load File"
+      },
+      {
+        "command": "sextant.loadSystem",
+        "title": "Sextant: Load ASDF System"
+      },
+      {
+        "command": "sextant.systemDiagnostics",
+        "title": "Sextant: Run System Diagnostics"
+      }
+    ],
+    "configuration": {
+      "title": "Sextant",
+      "properties": {
+        "sextant.serverPath": {
+          "type": "string",
+          "default": "/home/glenn/SourceCode/sextant/sextant",
+          "description": "Path to the sextant executable."
+        },
+        "sextant.serverArgs": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "description": "Additional arguments passed to the sextant executable."
+        },
+        "sextant.logFile": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path for Sextant logs (sets SEXTANT_LOG). Leave empty to use Sextant defaults."
+        },
+        "sextant.trace.server": {
+          "type": "string",
+          "default": "off",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "description": "LSP trace level for the Sextant language server client."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "sextant.evalDefun",
+        "key": "ctrl+c ctrl+c",
+        "when": "editorTextFocus && editorLangId == lisp"
+      },
+      {
+        "command": "sextant.compileAndLoadFile",
+        "key": "ctrl+c ctrl+k",
+        "when": "editorTextFocus && editorLangId == lisp"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "watch": "tsc -w -p .",
+    "package": "npm run build && vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.5.4"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}
