@@ -22,10 +22,36 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onDebugResolve:sextant"
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "breakpoints": [{ "language": "lisp" }],
+    "debuggers": [
+      {
+        "type": "sextant",
+        "label": "Sextant (Common Lisp)",
+        "languages": ["lisp"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": { "type": "string", "default": "${file}", "description": "Trusted file to load in a new SBCL image." }
+            }
+          },
+          "attach": {
+            "required": ["socket"],
+            "properties": {
+              "socket": { "type": "string", "description": "Private socket returned by sextant.runtime:start." }
+            }
+          }
+        },
+        "initialConfigurations": [
+          { "type": "sextant", "request": "launch", "name": "Sextant: Load file", "program": "${file}" }
+        ]
+      }
+    ],
     "languages": [
       {
         "id": "lisp",
@@ -72,7 +98,7 @@
       "properties": {
         "sextant.serverPath": {
           "type": "string",
-          "default": "/home/glenn/SourceCode/sextant/sextant",
+          "default": "sextant",
           "description": "Path to the sextant executable."
         },
         "sextant.serverArgs": {

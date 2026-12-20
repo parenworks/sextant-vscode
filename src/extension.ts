@@ -44,6 +44,36 @@ export async function activate(context: vscode.ExtensionContext) {
   }
 
   const normalizedServerPath = path.normalize(serverPath);
+  context.subscriptions.push(
+    vscode.debug.registerDebugAdapterDescriptorFactory("sextant", {
+      createDebugAdapterDescriptor(session) {
+        const config = session.configuration;
+        if (config.request === "attach" && !config.socket) {
+          throw new Error("Sextant attach requires a runtime socket");
+        }
+        const args = config.request === "attach" ? ["--connect-runtime", config.socket] : ["--dap"];
+        return new vscode.DebugAdapterExecutable(normalizedServerPath, args);
+      },
+    }),
+    vscode.languages.registerInlineValuesProvider({ language: "lisp", scheme: "file" }, {
+      async provideInlineValues(document, viewport, context, token) {
+        const session = vscode.debug.activeDebugSession;
+        if (session?.type !== "sextant") return [];
+        const version = document.version;
+        const result = await session.customRequest("sextant/inlineValues", {
+          frameId: context.frameId,
+          path: document.uri.fsPath,
+          text: document.getText(),
+          range: { start: viewport.start, end: viewport.end },
+        });
+        if (token.isCancellationRequested || document.version !== version) return [];
+        return result.values.map(({ range, text }: { range: vscode.Range; text: string }) =>
+          new vscode.InlineValueText(new vscode.Range(
+            range.start.line, range.start.character, range.end.line, range.end.character,
+          ), text));
+      },
+    }),
+  );
   output.appendLine(`Sextant: serverPath=${normalizedServerPath}`);
   output.appendLine(`Sextant: serverArgs=${JSON.stringify(serverArgs)}`);
   if (logFile.length > 0) {
