@@ -1,6 +1,8 @@
 **/.git/**
 **/.vscode/**
 src/**
+test/**
+*.vsix
 *.ts
 tsconfig.json
 *.map

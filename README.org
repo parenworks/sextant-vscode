@@ -74,16 +74,51 @@ Open Settings and search for =Sextant=:
 
 - =sextant.serverPath= :: Path to the sextant executable.
 - =sextant.serverArgs= :: Extra arguments passed to the executable.
+- =sextant.modules.directory= :: Absolute path to a trusted installation.
+- =sextant.modules.enabled= :: Ordered provider names to load from that directory.
+- =sextant.modules.active= :: Optional workspace subset of registered names.
+  Null activates all providers, while an empty array selects core only.
 - =sextant.logFile= :: Optional Sextant log file location (sets
   =SEXTANT_LOG=). Leave empty for Sextant defaults.
 - =sextant.trace.server= :: LSP trace level: =off=, =messages=, or
   =verbose=. Verbose output appears in the "Sextant LSP Trace" panel.
+
+** Language modules in Devin and VS Code
+
+In User Settings search for =@ext:glenn-thompson.sextant-lsp=. With a
+current Sextant executable, set the directory and names, for example:
+
+#+begin_src json
+{
+  "sextant.modules.directory": "/opt/sextant/modules",
+  "sextant.modules.enabled": [
+    "kairos", "fluxion", "spinneret", "parenscript",
+    "asdf", "postgresql", "lattice"
+  ]
+}
+#+end_src
+
+Each name maps to =NAME/sextant-NAME.asd= under that directory on the
+extension host. The server executable, arguments, log path, module directory
+and enabled list are machine settings: a project cannot supply paths to load.
+ASDF systems execute Lisp code; only install providers you trust. The
+extension does not run in untrusted workspaces.
+
+Run =Sextant: Restart Server= after editing settings. Check =Sextant: Show
+Active Modules= for the running server's available and active lists. Use
+=Sextant: Select Workspace Modules= to select a subset and restart in one
+step. The selection applies to the whole editor window. With no workspace
+open it is saved in user settings. A restart loses the language server's
+live REPL state. Selecting a subset changes provider activation, not which
+systems are loaded. These settings do not inject code into debugger targets.
 
 * Commands
 
 | Command                            | Keybinding      |
 |------------------------------------+-----------------|
 | Sextant: Show Output               |                 |
+| Sextant: Show Active Modules       |                 |
+| Sextant: Select Workspace Modules  |                 |
 | Sextant: Restart Server            |                 |
 | Sextant: Evaluate Defun at Point   | =ctrl+c ctrl+c= |
 | Sextant: Compile and Load File     | =ctrl+c ctrl+k= |

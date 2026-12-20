@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import * as path from "path";
+import { stat } from "fs/promises";
 import {
   LanguageClient,
   LanguageClientOptions,
@@ -9,6 +10,54 @@ import {
 
 let client: LanguageClient | undefined;
 let output: vscode.OutputChannel | undefined;
+
+type ModuleStatus = { available: string[]; active: string[] };
+
+function moduleNames(cfg: vscode.WorkspaceConfiguration, key: string): string[] | null {
+  const names = cfg.get<unknown>(key);
+  if (names == null) return null;
+  if (!Array.isArray(names) || names.some(name =>
+    typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name))) {
+    throw new Error(`Invalid sextant.${key}: use lowercase module names, not paths.`);
+  }
+  return [...new Set<string>(names)];
+}
+
+async function launchOptions() {
+  const cfg = vscode.workspace.getConfiguration("sextant");
+  const command = cfg.get<string>("serverPath")?.trim();
+  if (!command) throw new Error("Set sextant.serverPath to the Sextant executable.");
+  const args = [...(cfg.get<string[]>("serverArgs") ?? [])];
+  const directory = cfg.get<string>("modules.directory") ?? "";
+  for (const name of moduleNames(cfg, "modules.enabled") ?? []) {
+    if (!path.isAbsolute(directory)) {
+      throw new Error("Set sextant.modules.directory to an absolute trusted directory.");
+    }
+    const file = path.join(directory, name, `sextant-${name}.asd`);
+    if (!(await stat(file).catch(() => undefined))?.isFile()) {
+      throw new Error(`Cannot load module ${name}: missing ${file}`);
+    }
+    if (!args.some((arg, i) => arg === "--module" && args[i + 1] === file)) {
+      args.push("--module", file);
+    }
+  }
+  const env = { ...process.env };
+  const logFile = cfg.get<string>("logFile")?.trim();
+  if (logFile) env.SEXTANT_LOG = logFile;
+  const active = moduleNames(cfg, "modules.active");
+  return {
+    executable: { command: path.normalize(command), args, options: { env } },
+    initialization: active === null ? {} : { sextantExtensions: active },
+  };
+}
+
+async function moduleStatus(server: LanguageClient): Promise<ModuleStatus> {
+  if (!server.isRunning()) throw new Error("Sextant: run Restart Server first.");
+  const status = await server.sendRequest<ModuleStatus>("sextant/extensions", {});
+  output?.appendLine(`Available modules: ${status.available.join(", ") || "none"}`);
+  output?.appendLine(`Active modules: ${status.active.join(", ") || "core only"}`);
+  return status;
+}
 
 function toTrace(level: string | undefined): Trace {
   switch ((level ?? "off").toLowerCase()) {
@@ -32,18 +81,10 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
   );
 
-  const cfg = vscode.workspace.getConfiguration("sextant");
-  const serverPath = cfg.get<string>("serverPath");
-  const serverArgs = cfg.get<string[]>("serverArgs") ?? [];
-  const logFile = (cfg.get<string>("logFile") ?? "").trim();
-
-  if (!serverPath || serverPath.trim().length === 0) {
-    output.appendLine("Sextant: sextant.serverPath is not set");
-    vscode.window.showErrorMessage("Sextant: sextant.serverPath is not set");
-    return;
-  }
-
-  const normalizedServerPath = path.normalize(serverPath);
+  // LanguageClient reads this executable again on restart. Validate the
+  // replacement before stopping the old image, which can hold REPL state.
+  const serverOptions: ServerOptions = { command: "sextant", args: [] };
+  let initialization: { sextantExtensions?: string[] } = {};
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory("sextant", {
       createDebugAdapterDescriptor(session) {
@@ -52,7 +93,7 @@ export async function activate(context: vscode.ExtensionContext) {
           throw new Error("Sextant attach requires a runtime socket");
         }
         const args = config.request === "attach" ? ["--connect-runtime", config.socket] : ["--dap"];
-        return new vscode.DebugAdapterExecutable(normalizedServerPath, args);
+        return new vscode.DebugAdapterExecutable(serverOptions.command, args);
       },
     }),
     vscode.languages.registerInlineValuesProvider({ language: "lisp", scheme: "file" }, {
@@ -74,26 +115,8 @@ export async function activate(context: vscode.ExtensionContext) {
       },
     }),
   );
-  output.appendLine(`Sextant: serverPath=${normalizedServerPath}`);
-  output.appendLine(`Sextant: serverArgs=${JSON.stringify(serverArgs)}`);
-  if (logFile.length > 0) {
-    output.appendLine(`Sextant: logFile=${logFile}`);
-  }
-
-  const env = { ...process.env };
-  if (logFile.length > 0) {
-    env.SEXTANT_LOG = logFile;
-  }
-
-  const serverOptions: ServerOptions = {
-    command: normalizedServerPath,
-    args: serverArgs,
-    options: {
-      env,
-    },
-  };
-
   const clientOptions: LanguageClientOptions = {
+    initializationOptions: () => initialization,
     documentSelector: [
       { scheme: "file", language: "lisp" },
       { scheme: "file", language: "commonlisp" },
@@ -108,48 +131,64 @@ export async function activate(context: vscode.ExtensionContext) {
     clientOptions,
   );
 
-  client.setTrace(toTrace(cfg.get<string>("trace.server")));
-
-  client.onDidChangeState((e: { newState: number }) => {
-    if (e.newState === 2) {
-      output?.appendLine("Sextant: connected");
-      vscode.window.setStatusBarMessage("Sextant: connected", 3000);
+  const server = client;
+  let starting = false;
+  async function startServer() {
+    if (starting) return;
+    starting = true;
+    try {
+      const next = await launchOptions();
+      Object.assign(serverOptions, next.executable);
+      initialization = next.initialization;
+      output?.appendLine(`Sextant: starting ${next.executable.command}`);
+      await server.setTrace(toTrace(vscode.workspace.getConfiguration("sextant").get<string>("trace.server")));
+      if (server.isRunning()) await server.restart();
+      else await server.start();
+      const status = await moduleStatus(server);
+      const missing = initialization.sextantExtensions?.filter(name => !status.active.includes(name));
+      if (missing?.length) {
+        void vscode.window.showWarningMessage(`Sextant: inactive modules: ${missing.join(", ")}`);
+      }
+      vscode.window.setStatusBarMessage(`Sextant: connected (${status.active.length} modules)`, 4000);
+      return status;
+    } catch (err) {
+      output?.appendLine(`Sextant: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Sextant: ${String(err)}`);
+    } finally {
+      starting = false;
     }
-  });
-
-  try {
-    output.appendLine("Sextant: starting language client...");
-    client.start();
-  } catch (err) {
-    output.appendLine(`Sextant: failed to start language client: ${String(err)}`);
-    output.show(true);
-    throw err;
   }
 
-  const restartServer = vscode.commands.registerCommand(
-    "sextant.restartServer",
-    async () => {
-      if (!client) {
-        vscode.window.showErrorMessage("Sextant: client is not active");
-        return;
-      }
-      output?.appendLine("Sextant: restarting language server...");
-      try {
-        await client.restart();
-        vscode.window.setStatusBarMessage(
-          "Sextant: language server restarted",
-          3000,
+  context.subscriptions.push(
+    vscode.commands.registerCommand("sextant.restartServer", startServer),
+    vscode.commands.registerCommand("sextant.showModules", async () => {
+      const status = await moduleStatus(server);
+      output?.show(true);
+      return status;
+    }),
+    vscode.commands.registerCommand("sextant.selectModules", async () => {
+      const { available, active } = await moduleStatus(server);
+      if (!available.length) {
+        return vscode.window.showInformationMessage(
+          "Sextant: configure Modules Directory and Enabled in User Settings, then restart the server.",
         );
-      } catch (err) {
-        output?.appendLine(`Sextant: restart failed: ${String(err)}`);
-        output?.show(true);
       }
-    },
+      const selected = await vscode.window.showQuickPick(
+        available.map(label => ({ label, picked: active.includes(label) })),
+        { canPickMany: true, title: "Sextant: select active providers and restart the language server",
+          placeHolder: "No selection means core only. Restart clears the language server's REPL state." },
+      );
+      if (!selected) return;
+      const names = available.filter(name => selected.some(item => item.label === name));
+      const scope = vscode.workspace.workspaceFolders
+        ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+      await vscode.workspace.getConfiguration("sextant").update("modules.active",
+        names.length === available.length ? null : names, scope);
+      return startServer();
+    }),
   );
-  context.subscriptions.push(restartServer);
-
-  registerSextantCommands(context, client);
-  context.subscriptions.push({ dispose: () => client?.stop() });
+  registerSextantCommands(context, server);
+  await startServer();
 }
 
 export async function deactivate(): Promise<void> {
