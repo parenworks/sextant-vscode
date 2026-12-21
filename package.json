@@ -2,7 +2,7 @@
   "name": "sextant-lsp",
   "displayName": "Sextant for Common Lisp",
   "description": "Edit Common Lisp, inspect live SBCL frames and recover with Lisp restarts in VS Code and Devin.",
-  "version": "0.0.9",
+  "version": "0.1.0",
   "publisher": "glenn-thompson",
   "author": {
     "name": "Glenn Thompson"

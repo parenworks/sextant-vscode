@@ -5,6 +5,8 @@
 Use [[https://github.com/parenworks/sextant][Sextant]] for Common Lisp editing, live SBCL debugging and recovery
 through Lisp restarts. The language server and debugger run separately.
 
+Version 0.1.0 pairs with Sextant 0.5.0. See the [[file:CHANGELOG.md][release notes]].
+
 * First session
 
 1. Build the server and run =make demo= in the Sextant checkout.
