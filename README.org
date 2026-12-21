@@ -1,4 +1,4 @@
-#+TITLE: Sextant for Common Lisp in VS Code and Devin
+#+TITLE: Sextant for Common Lisp - VS Code Extension
 #+AUTHOR: Glenn Thompson
 #+OPTIONS: toc:2
 
@@ -122,7 +122,7 @@ Open Settings and search for =Sextant=:
 - =sextant.trace.server= :: LSP trace level: =off=, =messages=, or
   =verbose=. Verbose output appears in the "Sextant LSP Trace" panel.
 
-** Language modules in Devin and VS Code
+** Language modules in VS Code
 
 In User Settings search for =@ext:glenn-thompson.sextant-lsp=. With a
 current Sextant executable, set the directory and names, for example:
