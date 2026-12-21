@@ -1,14 +1,23 @@
-#+TITLE: Sextant LSP for VS Code
+#+TITLE: Sextant for Common Lisp in VS Code and Devin
 #+AUTHOR: Glenn Thompson
 #+OPTIONS: toc:2
 
-A VS Code extension that connects the [[https://github.com/parenworks/sextant][Sextant]] Common Lisp language
-server to your editor using the Language Server Protocol (LSP).
+Use [[https://github.com/parenworks/sextant][Sextant]] for Common Lisp editing, live SBCL debugging and recovery
+through Lisp restarts. The language server and debugger run separately.
 
-Sextant is a Language Server Protocol implementation for Common Lisp,
-written in Common Lisp. It runs as an SBCL process speaking LSP over
-stdio and queries its own running Lisp image for symbol information,
-giving you a full-featured editing experience for Common Lisp.
+* First session
+
+1. Build the server and run =make demo= in the Sextant checkout.
+2. Install the VSIX and set =sextant.serverPath= in User Settings to the
+   absolute executable path. Use a trusted workspace.
+3. Open the server's =tests/debug-fixture.lisp= and run
+   =Sextant: Debug Current File=. No =launch.json= is needed.
+4. Run =Sextant: Show Live Trace=. Look for WEIGHT with value NIL.
+   Select =FIXTURE-FAILURE= in Call Stack. Evaluate =(+ issues 1)= in
+   the Debug Console. Expect 13.
+5. Run =Sextant: Choose Restart...=, pick =USE-WEIGHT=, replace =[]= with
+   =[3]= and choose =Invoke=. Expect =Recovered: 36=. Cancel leaves the
+   program stopped. Always check the argument types and arity yourself.
 
 * Features
 
@@ -38,7 +47,7 @@ Everything the Sextant server provides, surfaced in the editor:
 
 #+begin_src bash
 cd sextant
-make
+make doctor build
 #+end_src
 
 By default the extension launches =sextant= from PATH. Set
@@ -73,6 +82,7 @@ language server's provider list. It requires =sextant/inspectionTrace=.
   a callback. Delay measures submission to callback entry. Only the
   suspended thread provides live variables. Inspectors expire on resume.
 - Use =:restarts= and =:restart N= in the Debug Console at the current stop.
+  Append a JSON array for arguments, for example =:restart 0 [3]=.
   Ordinary Continue does not repair a failed Lisp operation.
 
 Try the [[https://github.com/parenworks/sextant/blob/master/examples/triage/README.org][Project Triage walkthrough]] with =--debug --async=. Attach to the
@@ -82,13 +92,13 @@ information even when trace snapshots are disabled.
 
 * Installation
 
-Build the extension from source and install the VSIX:
+Build the extension from source with Node.js 22 or newer and install the
+VSIX. The packaging script fetches a pinned version of the VSIX packager.
 
 #+begin_src bash
 cd sextant-vscode
-npm install
-npm run build
-npx @vscode/vsce package
+npm ci
+npm run package
 #+end_src
 
 Then in the editor: =Ctrl+Shift+P= and run

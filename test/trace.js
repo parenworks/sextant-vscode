@@ -51,7 +51,7 @@ exports.run = async () => {
     await wait(() => trace, "Live Trace did not request inspection");
     assert.equal(trace.threadId, stopped);
     const rows = traceRows(trace);
-    const frame = rows.find(row => row.label.endsWith(" RESCORE"));
+    const frame = rows.find(row => row.label === "RESCORE");
     assert.match(frame.command.arguments[0].fsPath, /board\.lisp$/);
     assert.match(frame.children.find(row => row.label === "WEIGHT").description, /possible: #3 return/);
     const board = frame.children.find(row => row.label === "BOARD");

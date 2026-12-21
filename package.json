@@ -1,7 +1,7 @@
 {
   "name": "sextant-lsp",
-  "displayName": "Sextant LSP",
-  "description": "Connects the Sextant Common Lisp language server to VS Code-compatible editors via LSP.",
+  "displayName": "Sextant for Common Lisp",
+  "description": "Edit Common Lisp, inspect live SBCL frames and recover with Lisp restarts in VS Code and Devin.",
   "version": "0.0.9",
   "publisher": "glenn-thompson",
   "author": {
@@ -28,7 +28,8 @@
     }
   },
   "activationEvents": [
-    "onStartupFinished",
+    "onLanguage:lisp",
+    "onLanguage:commonlisp",
     "onDebugResolve:sextant"
   ],
   "main": "./dist/extension.js",
@@ -40,9 +41,12 @@
     },
     "menus": {
       "view/title": [
+        { "command": "sextant.chooseRestart", "when": "view == sextant.liveTrace && debugState == stopped", "group": "navigation@1" },
         { "command": "sextant.showTrace", "when": "view == sextant.liveTrace", "group": "navigation" }
       ],
       "commandPalette": [
+        { "command": "sextant.debugFile", "when": "editorLangId == lisp || editorLangId == commonlisp" },
+        { "command": "sextant.chooseRestart", "when": "debugType == sextant && debugState == stopped" },
         { "command": "sextant.showTrace", "when": "debugType == sextant" }
       ]
     },
@@ -87,6 +91,15 @@
       }
     ],
     "commands": [
+      {
+        "command": "sextant.debugFile",
+        "title": "Sextant: Debug Current File"
+      },
+      {
+        "command": "sextant.chooseRestart",
+        "title": "Sextant: Choose Restart...",
+        "icon": "$(debug-restart)"
+      },
       {
         "command": "sextant.showTrace",
         "title": "Sextant: Show Live Trace",
@@ -199,7 +212,7 @@
   "scripts": {
     "build": "tsc -p .",
     "watch": "tsc -w -p .",
-    "package": "npm run build && vsce package"
+    "package": "npm run build && npx --yes @vscode/vsce@4.1.1 package"
   },
   "devDependencies": {
     "@types/node": "^20.11.30",

@@ -37,6 +37,7 @@ exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(require("vscode"));
 const path = __importStar(require("path"));
+const fs_1 = require("fs");
 const promises_1 = require("fs/promises");
 const node_1 = require("vscode-languageclient/node");
 const trace_1 = require("./trace");
@@ -51,11 +52,23 @@ function moduleNames(cfg, key) {
     }
     return [...new Set(names)];
 }
-async function launchOptions() {
-    const cfg = vscode.workspace.getConfiguration("sextant");
-    const command = cfg.get("serverPath")?.trim();
+async function serverCommand() {
+    const command = vscode.workspace.getConfiguration("sextant").get("serverPath")?.trim();
     if (!command)
         throw new Error("Set sextant.serverPath to the Sextant executable.");
+    const candidates = path.isAbsolute(command) ? [command] :
+        (process.env.PATH ?? "").split(path.delimiter).filter(dir => path.isAbsolute(dir))
+            .map(dir => path.join(dir, command));
+    for (const file of candidates) {
+        if ((await (0, promises_1.stat)(file).catch(() => undefined))?.isFile() &&
+            await (0, promises_1.access)(file, fs_1.constants.X_OK).then(() => true, () => false))
+            return file;
+    }
+    throw new Error(`Cannot run ${command}. Build Sextant, set sextant.serverPath to the absolute executable path in User Settings, then run Sextant: Restart Server.`);
+}
+async function launchOptions() {
+    const cfg = vscode.workspace.getConfiguration("sextant");
+    const command = await serverCommand();
     const args = [...(cfg.get("serverArgs") ?? [])];
     const directory = cfg.get("modules.directory") ?? "";
     for (const name of moduleNames(cfg, "modules.enabled") ?? []) {
@@ -110,14 +123,24 @@ async function activate(context) {
     // replacement before stopping the old image, which can hold REPL state.
     const serverOptions = { command: "sextant", args: [] };
     let initialization = {};
-    context.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("sextant", {
-        createDebugAdapterDescriptor(session) {
+    context.subscriptions.push(vscode.commands.registerCommand("sextant.debugFile", async () => {
+        const doc = vscode.window.activeTextEditor?.document;
+        if (doc?.uri.scheme !== "file" || !["lisp", "commonlisp"].includes(doc.languageId) || doc.isDirty) {
+            void vscode.window.showWarningMessage("Sextant: open and save a trusted Lisp file before debugging.");
+            return false;
+        }
+        return vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(doc.uri), {
+            type: "sextant", name: `Sextant: ${path.basename(doc.fileName)}`, request: "launch",
+            program: doc.uri.fsPath,
+        });
+    }), vscode.debug.registerDebugAdapterDescriptorFactory("sextant", {
+        async createDebugAdapterDescriptor(session) {
             const config = session.configuration;
             if (config.request === "attach" && !config.socket) {
                 throw new Error("Sextant attach requires a runtime socket");
             }
             const args = config.request === "attach" ? ["--connect-runtime", config.socket] : ["--dap"];
-            return new vscode.DebugAdapterExecutable(serverOptions.command, args);
+            return new vscode.DebugAdapterExecutable(await serverCommand(), args);
         },
     }), vscode.languages.registerInlineValuesProvider({ language: "lisp", scheme: "file" }, {
         async provideInlineValues(document, viewport, context, token) {
