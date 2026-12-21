@@ -7,6 +7,7 @@ import {
   ServerOptions,
   Trace,
 } from "vscode-languageclient/node";
+import { registerTrace } from "./trace";
 
 let client: LanguageClient | undefined;
 let output: vscode.OutputChannel | undefined;
@@ -74,6 +75,7 @@ function toTrace(level: string | undefined): Trace {
 export async function activate(context: vscode.ExtensionContext) {
   output = vscode.window.createOutputChannel("Sextant");
   output.appendLine("Sextant: activating...");
+  registerTrace(context);
 
   context.subscriptions.push(
     vscode.commands.registerCommand("sextant.showOutput", () => {

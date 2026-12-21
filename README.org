@@ -53,6 +53,33 @@ configuration with =type= set to =sextant=, =request= set to =attach= and
 Expand locals in Variables and use the Debug Console for frame expressions.
 Enable =debug.inlineValues= for live binding annotations in matching files.
 
+** Live Trace Inspector
+
+At a stop, open *Run and Debug* and expand *Sextant: Live Trace*, or run
+=Sextant: Show Live Trace=. This view uses the debugged image, not the
+language server's provider list. It requires =sextant/inspectionTrace=.
+
+- Expand Condition and live objects for up to 32 children at a time.
+  Select the evaluation frame in Call Stack. Click a frame name to open
+  its source without changing the selected evaluation frame.
+- To see earlier calls, use the Debug Console *before* reproducing the
+  problem. For example, =:trace --arguments= my-app::submit my-app::consume=
+  captures structure and timing without historical argument or return
+  previews. Use =:untrace= to stop and clear history.
+- Expand *Recorded calls* to see selected snapshots and their parents.
+  Click a call to open its recorded definition. A shared object is not
+  proof of assignment; =possible= means only an equal scalar.
+- A request may span threads. A boundary such as =lattice.effect= marks
+  a callback. Delay measures submission to callback entry. Only the
+  suspended thread provides live variables. Inspectors expire on resume.
+- Use =:restarts= and =:restart N= in the Debug Console at the current stop.
+  Ordinary Continue does not repair a failed Lisp operation.
+
+Try the [[https://github.com/parenworks/sextant/blob/master/examples/triage/README.org][Project Triage walkthrough]] with =--debug --async=. Attach to the
+printed socket, enable tracing, then press Return in the application.
+Use only trusted development images. Live locals may include private
+information even when trace snapshots are disabled.
+
 * Installation
 
 Build the extension from source and install the VSIX:
@@ -118,6 +145,7 @@ systems are loaded. These settings do not inject code into debugger targets.
 |------------------------------------+-----------------|
 | Sextant: Show Output               |                 |
 | Sextant: Show Active Modules       |                 |
+| Sextant: Show Live Trace           |                 |
 | Sextant: Select Workspace Modules  |                 |
 | Sextant: Restart Server            |                 |
 | Sextant: Evaluate Defun at Point   | =ctrl+c ctrl+c= |

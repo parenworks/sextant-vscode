@@ -39,6 +39,7 @@ const vscode = __importStar(require("vscode"));
 const path = __importStar(require("path"));
 const promises_1 = require("fs/promises");
 const node_1 = require("vscode-languageclient/node");
+const trace_1 = require("./trace");
 let client;
 let output;
 function moduleNames(cfg, key) {
@@ -101,6 +102,7 @@ function toTrace(level) {
 async function activate(context) {
     output = vscode.window.createOutputChannel("Sextant");
     output.appendLine("Sextant: activating...");
+    (0, trace_1.registerTrace)(context);
     context.subscriptions.push(vscode.commands.registerCommand("sextant.showOutput", () => {
         output?.show(true);
     }));

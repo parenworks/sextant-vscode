@@ -33,6 +33,19 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "views": {
+      "debug": [
+        { "id": "sextant.liveTrace", "name": "Sextant: Live Trace", "when": "debugType == sextant" }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "sextant.showTrace", "when": "view == sextant.liveTrace", "group": "navigation" }
+      ],
+      "commandPalette": [
+        { "command": "sextant.showTrace", "when": "debugType == sextant" }
+      ]
+    },
     "breakpoints": [{ "language": "lisp" }],
     "debuggers": [
       {
@@ -74,6 +87,11 @@
       }
     ],
     "commands": [
+      {
+        "command": "sextant.showTrace",
+        "title": "Sextant: Show Live Trace",
+        "icon": "$(refresh)"
+      },
       {
         "command": "sextant.showOutput",
         "title": "Sextant: Show Output"
